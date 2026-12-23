@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>Monitoring PBJT — Formulir Lapangan</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app-screen">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button id="btn-home" class="btn-back hidden" type="button" aria-label="Kembali">←</button>
+        <div class="topbar-title">
+          <h1 id="header-title">Monitoring PBJT</h1>
+          <p id="header-sub" class="subtitle">Formulir Pemantauan Lapangan</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- MENU PILIH FORM -->
+      <section id="view-home" class="view">
+        <p class="home-lead">Pilih jenis formulir yang akan diisi:</p>
+        <div class="card-grid">
+          <button class="form-card" type="button" data-form="perhotelan">
+            <div class="card-icon bg-blue">🏨</div>
+            <div class="card-body">
+              <h3>PBJT Jasa Perhotelan</h3>
+              <p>Tipe & harga kamar, kamar terjual, hitung otomatis omzet & okupansi.</p>
+            </div>
+            <span class="card-arrow">›</span>
+          </button>
+
+          <button class="form-card" type="button" data-form="mamin">
+            <div class="card-icon bg-amber">🍽️</div>
+            <div class="card-body">
+              <h3>PBJT Makanan-Minuman</h3>
+              <p>Jam pemantauan, jumlah pengunjung, foto bill/struk & situasi lokasi.</p>
+            </div>
+            <span class="card-arrow">›</span>
+          </button>
+
+          <button class="form-card" type="button" data-form="hiburan">
+            <div class="card-icon bg-emerald">🎡</div>
+            <div class="card-body">
+              <h3>PBJT Hiburan / Wisata</h3>
+              <p>Waktu operasional, harga tiket, pengunjung & hitung otomatis potensi omzet.</p>
+            </div>
+            <span class="card-arrow">›</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- FORM 1: PERHOTELAN -->
+      <section id="view-perhotelan" class="view hidden">
+        <form id="form-perhotelan" class="form-stack">
+          <div class="card">
+            <div class="card-section-title">1. Data Umum</div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="h-wp">Nama Wajib Pajak *</label>
+                <input id="h-wp" name="nama_wp" type="text" required placeholder="Contoh: Hotel Mawar Indah" />
+              </div>
+              <div class="field">
+                <label for="h-tanggal">Hari / Tanggal *</label>
+                <input id="h-tanggal" name="tanggal" type="date" required />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-section-header">
+              <div class="card-section-title">2. Rincian Kamar Terjual</div>
+              <button type="button" class="btn btn-sm btn-soft" id="btn-add-hotel-row">+ Tambah Tipe</button>
+            </div>
+            <div id="hotel-list" class="repeat-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-section-title">3. Ringkasan & Okupansi</div>
+            <div class="field">
+              <label for="h-total-kamar">Jumlah Total Kamar di Hotel *</label>
+              <input id="h-total-kamar" name="total_kamar" type="number" inputmode="numeric" min="1" required placeholder="Contoh: 40" />
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <span class="kpi-label">Okupansi</span>
+                <strong id="h-okupansi" class="kpi-value">0%</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Total Perkiraan Omzet</span>
+                <strong id="h-total-omzet" class="kpi-value">Rp 0</strong>
+              </div>
+            </div>
+            <div class="field" style="margin-top:14px">
+              <label for="h-catatan">Catatan</label>
+              <textarea id="h-catatan" name="catatan" rows="3" placeholder="Tambahkan catatan lapangan jika ada..."></textarea>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-section-title">4. Petugas & Tanda Tangan</div>
+            <div class="field">
+              <label for="h-petugas">Nama Petugas *</label>
+              <input id="h-petugas" name="petugas" type="text" required placeholder="Nama lengkap petugas" />
+            </div>
+            <div class="field">
+              <div class="sig-label-row">
+                <label>Tanda Tangan Petugas *</label>
+                <button type="button" class="btn-link sig-clear" data-sig="perhotelan">Hapus TTD</button>
+              </div>
+              <canvas id="sig-perhotelan" class="sig-canvas" width="500" height="190"></canvas>
+            </div>
+          </div>
+
+          <div class="sticky-actions">
+            <button type="button" class="btn btn-ghost btn-icon-reset" data-reset="perhotelan" title="Reset Form">↺</button>
+            <button type="button" class="btn btn-outline" data-print="perhotelan">Cetak PDF</button>
+            <button type="submit" class="btn btn-primary">Kirim Data</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- FORM 2: MAKANAN-MINUMAN -->
+      <section id="view-mamin" class="view hidden">
+        <form id="form-mamin" class="form-stack">
+          <div class="card">
+            <div class="card-section-title">1. Data Pemantauan</div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="m-wp">Nama Wajib Pajak *</label>
+                <input id="m-wp" name="nama_wp" type="text" required placeholder="Contoh: Resto Nusantara" />
+              </div>
+              <div class="field">
+                <label for="m-tanggal">Hari / Tanggal *</label>
+                <input id="m-tanggal" name="tanggal" type="date" required />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="m-jam">Jam Pemantauan *</label>
+                <input id="m-jam" name="jam_pemantauan" type="text" required placeholder="Contoh: 12.00 - 14.00 WIB" />
+              </div>
+              <div class="field">
+                <label for="m-pengunjung">Perkiraan Jumlah Pengunjung *</label>
+                <input id="m-pengunjung" name="jumlah_pengunjung" type="number" inputmode="numeric" min="0" required placeholder="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-section-title">2. Dokumentasi Foto</div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Foto Bill / Struk *</label>
+                <label for="m-foto-bill" class="upload-box" id="preview-bill">
+                  <span class="upload-icon">📷</span>
+                  <span>Ketuk untuk ambil / pilih foto Bill</span>
+                </label>
+                <input id="m-foto-bill" class="sr-only" type="file" accept="image/*" capture="environment" />
+              </div>
+              <div class="field">
+                <label>Foto Situasi / Lokasi *</label>
+                <label for="m-foto-lokasi" class="upload-box" id="preview-lokasi">
+                  <span class="upload-icon">📷</span>
+                  <span>Ketuk untuk ambil / pilih foto Lokasi</span>
+                </label>
+                <input id="m-foto-lokasi" class="sr-only" type="file" accept="image/*" capture="environment" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-section-title">3. Petugas & Tanda Tangan</div>
+            <div class="field">
+              <label for="m-petugas">Nama Petugas *</label>
+              <input id="m-petugas" name="petugas" type="text" required placeholder="Nama lengkap petugas" />
+            </div>
+            <div class="field">
+              <div class="sig-label-row">
+                <label>Tanda Tangan Petugas *</label>
+                <button type="button" class="btn-link sig-clear" data-sig="mamin">Hapus TTD</button>
+              </div>
+              <canvas id="sig-mamin" class="sig-canvas" width="500" height="190"></canvas>
+            </div>
+          </div>
+
+          <div class="sticky-actions">
+            <button type="button" class="btn btn-ghost btn-icon-reset" data-reset="mamin" title="Reset Form">↺</button>
+            <button type="button" class="btn btn-outline" data-print="mamin">Cetak PDF</button>
+            <button type="submit" class="btn btn-primary">Kirim Data</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- FORM 3: HIBURAN / TEMPAT WISATA -->
+      <section id="view-hiburan" class="view hidden">
+        <form id="form-hiburan" class="form-stack">
+          <div class="card">
+            <div class="card-section-title">1. Data Umum</div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="w-wp">Nama Wajib Pajak *</label>
+                <input id="w-wp" name="nama_wp" type="text" required placeholder="Contoh: Taman Wisata Alam" />
+              </div>
+              <div class="field">
+                <label for="w-tanggal">Hari / Tanggal *</label>
+                <input id="w-tanggal" name="tanggal" type="date" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="w-waktu">Waktu Operasional *</label>
+              <input id="w-waktu" name="waktu_operasional" type="text" required placeholder="Contoh: 08.00 - 17.00 WIB" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-section-header">
+              <div class="card-section-title">2. Rincian Tiket & Pengunjung</div>
+              <button type="button" class="btn btn-sm btn-soft" id="btn-add-wisata-row">+ Tambah Tiket</button>
+            </div>
+            <div id="wisata-list" class="repeat-list"></div>
+            <div class="kpi-box" style="margin-top:14px">
+              <span class="kpi-label">Perkiraan Potensi Omzet</span>
+              <strong id="w-potensi-omzet" class="kpi-value">Rp 0</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-section-title">3. Petugas & Tanda Tangan</div>
+            <div class="field">
+              <label for="w-petugas">Nama Petugas *</label>
+              <input id="w-petugas" name="petugas" type="text" required placeholder="Nama lengkap petugas" />
+            </div>
+            <div class="field">
+              <div class="sig-label-row">
+                <label>Tanda Tangan Petugas *</label>
+                <button type="button" class="btn-link sig-clear" data-sig="hiburan">Hapus TTD</button>
+              </div>
+              <canvas id="sig-hiburan" class="sig-canvas" width="500" height="190"></canvas>
+            </div>
+          </div>
+
+          <div class="sticky-actions">
+            <button type="button" class="btn btn-ghost btn-icon-reset" data-reset="hiburan" title="Reset Form">↺</button>
+            <button type="button" class="btn btn-outline" data-print="hiburan">Cetak PDF</button>
+            <button type="submit" class="btn btn-primary">Kirim Data</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <!-- AREA KHUSUS CETAK PDF (Sesuai Format Asli) -->
+  <div id="print-area"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
