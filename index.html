@@ -152,22 +152,43 @@
 
           <div class="card">
             <div class="card-section-title">2. Dokumentasi Foto</div>
-            <div class="grid-2">
-              <div class="field">
-                <label>Foto Bill / Struk *</label>
-                <label for="m-foto-bill" class="upload-box" id="preview-bill">
-                  <span class="upload-icon">📷</span>
-                  <span>Ketuk untuk ambil / pilih foto Bill</span>
-                </label>
-                <input id="m-foto-bill" class="sr-only" type="file" accept="image/*" capture="environment" />
+            <p class="photo-hint">
+              Bisa lebih dari 1 foto (maks. 10 MB per foto). Foto yang diambil langsung otomatis menyertakan geotag lokasi dan waktu WIB.
+            </p>
+
+            <div class="photo-groups">
+              <!-- Foto Bill / Struk -->
+              <div class="photo-group">
+                <div class="photo-group-head">
+                  <label>Foto Bill / Struk *</label>
+                  <span id="count-bill" class="photo-count">0 foto</span>
+                </div>
+                <div class="photo-actions">
+                  <label for="m-foto-bill-camera" class="btn btn-sm btn-primary">📷 Ambil Langsung</label>
+                  <label for="m-foto-bill-gallery" class="btn btn-sm btn-outline">🖼️ Dari Galeri</label>
+                </div>
+                <input id="m-foto-bill-camera" class="sr-only" type="file" accept="image/*" capture="environment" />
+                <input id="m-foto-bill-gallery" class="sr-only" type="file" accept="image/*" multiple />
+                <div id="preview-list-bill" class="photo-preview-grid">
+                  <div class="photo-empty">Belum ada foto Bill / Struk</div>
+                </div>
               </div>
-              <div class="field">
-                <label>Foto Situasi / Lokasi *</label>
-                <label for="m-foto-lokasi" class="upload-box" id="preview-lokasi">
-                  <span class="upload-icon">📷</span>
-                  <span>Ketuk untuk ambil / pilih foto Lokasi</span>
-                </label>
-                <input id="m-foto-lokasi" class="sr-only" type="file" accept="image/*" capture="environment" />
+
+              <!-- Foto Situasi / Lokasi -->
+              <div class="photo-group">
+                <div class="photo-group-head">
+                  <label>Foto Situasi / Lokasi *</label>
+                  <span id="count-lokasi" class="photo-count">0 foto</span>
+                </div>
+                <div class="photo-actions">
+                  <label for="m-foto-lokasi-camera" class="btn btn-sm btn-primary">📷 Ambil Langsung</label>
+                  <label for="m-foto-lokasi-gallery" class="btn btn-sm btn-outline">🖼️ Dari Galeri</label>
+                </div>
+                <input id="m-foto-lokasi-camera" class="sr-only" type="file" accept="image/*" capture="environment" />
+                <input id="m-foto-lokasi-gallery" class="sr-only" type="file" accept="image/*" multiple />
+                <div id="preview-list-lokasi" class="photo-preview-grid">
+                  <div class="photo-empty">Belum ada foto Situasi / Lokasi</div>
+                </div>
               </div>
             </div>
           </div>

@@ -3,7 +3,8 @@
 // =========================================================================
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwi0tWHc10hBaWKcXQFIQrzHEUbsZ3NeY1JdHWwtzPHKbVsowPIYLIsBYiceAxtnNAD2g/exec";
 
-const photoState = { bill: null, lokasi: null };
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MB per foto
+const photoState = { bill: [], lokasi: [] };
 const sigPads = {};
 
 // ==================== UTILITAS ====================
@@ -116,8 +117,50 @@ document.querySelectorAll(".sig-clear").forEach((btn) => {
   btn.addEventListener("click", () => sigPads[btn.dataset.sig].clear());
 });
 
-// ==================== KOMPRESI FOTO ====================
-function compressImage(file, maxWidth = 1000, quality = 0.72) {
+// ==================== KOMPRESI FOTO, GEOTAG & WAKTU WIB ====================
+function formatWIB(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const get = (type) => parts.find((p) => p.type === type)?.value || "00";
+  return `${get("day")}/${get("month")}/${get("year")} ${get("hour")}:${get("minute")}:${get("second")} WIB`;
+}
+
+function getCurrentLocation(timeoutMs = 10000) {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve({ ok: false, reason: "Geolocation tidak didukung browser" });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({
+          ok: true,
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+          accuracy: Math.round(pos.coords.accuracy),
+        });
+      },
+      (err) => {
+        let reason = "Lokasi tidak tersedia";
+        if (err.code === 1) reason = "Izin lokasi ditolak";
+        else if (err.code === 3) reason = "Waktu pencarian lokasi habis";
+        resolve({ ok: false, reason });
+      },
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 }
+    );
+  });
+}
+
+function compressImage(file, maxWidth = 1000, quality = 0.72, watermark = null) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -131,7 +174,26 @@ function compressImage(file, maxWidth = 1000, quality = 0.72) {
         const c = document.createElement("canvas");
         c.width = w;
         c.height = h;
-        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+
+        if (watermark) {
+          const fontSize = Math.max(12, Math.round(w * 0.023));
+          const padX = Math.round(fontSize * 0.8);
+          const padY = Math.round(fontSize * 0.6);
+          const lineHeight = Math.round(fontSize * 1.35);
+          const barHeight = padY * 2 + lineHeight * 2;
+
+          ctx.fillStyle = "rgba(15, 23, 42, 0.68)";
+          ctx.fillRect(0, h - barHeight, w, barHeight);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `600 ${fontSize}px sans-serif`;
+          ctx.textBaseline = "top";
+          ctx.fillText(`Waktu: ${watermark.wibTime}`, padX, h - barHeight + padY);
+          ctx.fillText(`Lokasi: ${watermark.locationText}`, padX, h - barHeight + padY + lineHeight);
+        }
+
         resolve(c.toDataURL("image/jpeg", quality));
       };
       img.src = reader.result;
@@ -140,31 +202,118 @@ function compressImage(file, maxWidth = 1000, quality = 0.72) {
   });
 }
 
-function resetPhotoBox(previewId, labelText) {
-  document.getElementById(previewId).innerHTML = `
-    <span class="upload-icon">📷</span>
-    <span>${labelText}</span>
-  `;
+function renderPhotoList(key) {
+  const listEl = document.getElementById(`preview-list-${key}`);
+  const countEl = document.getElementById(`count-${key}`);
+  const items = photoState[key];
+  const emptyText = key === "bill" ? "Belum ada foto Bill / Struk" : "Belum ada foto Situasi / Lokasi";
+
+  countEl.textContent = `${items.length} foto`;
+
+  if (items.length === 0) {
+    listEl.innerHTML = `<div class="photo-empty">${emptyText}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = items
+    .map((item, idx) => {
+      const badge =
+        item.source === "camera"
+          ? `<span class="photo-badge camera">Kamera • WIB</span>`
+          : `<span class="photo-badge gallery">Galeri</span>`;
+      const metaLines =
+        item.source === "camera"
+          ? `<span>${esc(item.wib_time)}</span><span>${
+              item.lat !== null ? `${item.lat}, ${item.lng}` : esc(item.location_note || "Lokasi tidak tersedia")
+            }</span>`
+          : `<span>${(item.size / (1024 * 1024)).toFixed(2)} MB</span>`;
+
+      return `
+        <div class="photo-thumb-card">
+          <button type="button" class="photo-remove-btn" data-remove-photo="${key}" data-idx="${idx}" title="Hapus foto">×</button>
+          <img src="${item.base64}" alt="Foto ${idx + 1}" />
+          <div class="photo-thumb-meta">
+            ${badge}
+            ${metaLines}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  listEl.querySelectorAll("[data-remove-photo]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.removePhoto;
+      const i = Number(btn.dataset.idx);
+      photoState[k].splice(i, 1);
+      renderPhotoList(k);
+    });
+  });
 }
 
-function bindPhotoInput(inputId, previewId, key, defaultLabel) {
-  document.getElementById(inputId).addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    const preview = document.getElementById(previewId);
-    if (!file) {
-      photoState[key] = null;
-      resetPhotoBox(previewId, defaultLabel);
-      return;
+function bindPhotoInputs(key) {
+  const camInput = document.getElementById(`m-foto-${key}-camera`);
+  const galInput = document.getElementById(`m-foto-${key}-gallery`);
+
+  const handleFiles = async (files, source) => {
+    if (!files || files.length === 0) return;
+
+    let locationInfo = null;
+    let wibTime = null;
+
+    if (source === "camera") {
+      wibTime = formatWIB(new Date());
+      showToast("Mengambil lokasi GPS & memproses foto...", 3000);
+      locationInfo = await getCurrentLocation();
+      if (!locationInfo.ok) {
+        showToast(`Info GPS: ${locationInfo.reason}. Foto tetap disimpan dengan waktu WIB.`, 4000);
+      }
     }
-    preview.innerHTML = "<span>Memproses foto...</span>";
-    try {
-      const dataUrl = await compressImage(file);
-      photoState[key] = dataUrl;
-      preview.innerHTML = `<img src="${dataUrl}" alt="Preview" /><span style="font-size:0.78rem">Ketuk untuk ganti foto</span>`;
-    } catch {
-      showToast("Gagal membaca gambar.");
-      resetPhotoBox(previewId, defaultLabel);
+
+    for (const file of Array.from(files)) {
+      if (file.size > MAX_PHOTO_BYTES) {
+        showToast(`Foto "${file.name}" melebihi batas maksimal 10 MB.`, 4500);
+        continue;
+      }
+
+      try {
+        const locationText =
+          source === "camera"
+            ? locationInfo.ok
+              ? `${locationInfo.lat}, ${locationInfo.lng} (±${locationInfo.accuracy}m)`
+              : locationInfo.reason
+            : "";
+
+        const watermark = source === "camera" ? { wibTime, locationText } : null;
+        const dataUrl = await compressImage(file, 1000, 0.72, watermark);
+
+        photoState[key].push({
+          base64: dataUrl,
+          source,
+          name: file.name,
+          size: file.size,
+          wib_time: wibTime,
+          lat: locationInfo?.ok ? locationInfo.lat : null,
+          lng: locationInfo?.ok ? locationInfo.lng : null,
+          accuracy: locationInfo?.ok ? locationInfo.accuracy : null,
+          location_note: locationInfo && !locationInfo.ok ? locationInfo.reason : "",
+        });
+      } catch {
+        showToast(`Gagal memproses gambar "${file.name}".`);
+      }
     }
+
+    renderPhotoList(key);
+  };
+
+  camInput.addEventListener("change", async (e) => {
+    await handleFiles(e.target.files, "camera");
+    camInput.value = "";
+  });
+
+  galInput.addEventListener("change", async (e) => {
+    await handleFiles(e.target.files, "gallery");
+    galInput.value = "";
   });
 }
 
@@ -278,8 +427,11 @@ function collectMamin() {
     tanggal: document.getElementById("m-tanggal").value,
     jam_pemantauan: document.getElementById("m-jam").value.trim(),
     jumlah_pengunjung: Number(document.getElementById("m-pengunjung").value) || 0,
-    foto_bill_base64: photoState.bill || "",
-    foto_lokasi_base64: photoState.lokasi || "",
+    foto_bill_list: photoState.bill,
+    foto_lokasi_list: photoState.lokasi,
+    // Kompatibilitas mundur untuk foto pertama
+    foto_bill_base64: photoState.bill[0]?.base64 || "",
+    foto_lokasi_base64: photoState.lokasi[0]?.base64 || "",
     petugas: document.getElementById("m-petugas").value.trim(),
     ttd_base64: sigPads.mamin.toDataURL(),
   };
@@ -399,8 +551,8 @@ document.getElementById("form-perhotelan").addEventListener("submit", (e) => {
 
 document.getElementById("form-mamin").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (!photoState.bill || !photoState.lokasi)
-    return showToast("Mohon unggah Foto Bill/Struk dan Foto Situasi/Lokasi.");
+  if (photoState.bill.length === 0 || photoState.lokasi.length === 0)
+    return showToast("Mohon unggah minimal 1 Foto Bill/Struk dan 1 Foto Situasi/Lokasi.");
   if (sigPads.mamin.isEmpty()) return showToast("Mohon isi tanda tangan petugas.");
   submitToGAS(collectMamin(), e.submitter);
 });
@@ -470,6 +622,21 @@ function renderPrint(type) {
       </div>`;
   } else if (type === "mamin") {
     const d = collectMamin();
+    const renderPrintPhotos = (list) => {
+      if (!list || list.length === 0) return "-";
+      return `<div class="p-photo-grid">${list
+        .map((p) => {
+          const cap =
+            p.source === "camera"
+              ? `<div class="p-photo-caption">${esc(p.wib_time)} • ${
+                  p.lat !== null ? `${p.lat}, ${p.lng}` : esc(p.location_note)
+                }</div>`
+              : "";
+          return `<div class="p-photo-item"><img src="${p.base64}" />${cap}</div>`;
+        })
+        .join("")}</div>`;
+    };
+
     area.innerHTML = `
       <div class="p-title">FORM MONITORING PBJT MAKANAN-MINUMAN</div>
       <table class="p-meta">
@@ -487,8 +654,8 @@ function renderPrint(type) {
         </thead>
         <tbody>
           <tr>
-            <td class="p-photo-cell">${d.foto_bill_base64 ? `<img src="${d.foto_bill_base64}" />` : "-"}</td>
-            <td class="p-photo-cell">${d.foto_lokasi_base64 ? `<img src="${d.foto_lokasi_base64}" />` : "-"}</td>
+            <td class="p-photo-cell">${renderPrintPhotos(d.foto_bill_list)}</td>
+            <td class="p-photo-cell">${renderPrintPhotos(d.foto_lokasi_list)}</td>
           </tr>
         </tbody>
       </table>
@@ -558,10 +725,10 @@ document.querySelectorAll("[data-reset]").forEach((btn) => {
       document.getElementById("h-tanggal").value = todayISO();
       recalcHotel();
     } else if (type === "mamin") {
-      photoState.bill = null;
-      photoState.lokasi = null;
-      resetPhotoBox("preview-bill", "Ketuk untuk ambil / pilih foto Bill");
-      resetPhotoBox("preview-lokasi", "Ketuk untuk ambil / pilih foto Lokasi");
+      photoState.bill = [];
+      photoState.lokasi = [];
+      renderPhotoList("bill");
+      renderPhotoList("lokasi");
       document.getElementById("m-tanggal").value = todayISO();
     } else if (type === "hiburan") {
       wisataList.innerHTML = "";
@@ -578,8 +745,10 @@ initSigPad("perhotelan", "sig-perhotelan");
 initSigPad("mamin", "sig-mamin");
 initSigPad("hiburan", "sig-hiburan");
 
-bindPhotoInput("m-foto-bill", "preview-bill", "bill", "Ketuk untuk ambil / pilih foto Bill");
-bindPhotoInput("m-foto-lokasi", "preview-lokasi", "lokasi", "Ketuk untuk ambil / pilih foto Lokasi");
+bindPhotoInputs("bill");
+bindPhotoInputs("lokasi");
+renderPhotoList("bill");
+renderPhotoList("lokasi");
 
 addHotelRow();
 addWisataRow();
