@@ -572,12 +572,12 @@ function esc(str) {
 }
 
 function renderPrintSign(petugas, ttdBase64, withSignature) {
-  if (!withSignature) return "";
+  const sigImg = withSignature && ttdBase64 ? `<img src="${ttdBase64}" />` : "";
   return `
       <div class="p-sign-wrap">
         <div class="p-sign-box">
           <div>Petugas</div>
-          <div class="p-sign-img">${ttdBase64 ? `<img src="${ttdBase64}" />` : ""}</div>
+          <div class="p-sign-img">${sigImg}</div>
           <div>( ${esc(petugas || ".........................")} )</div>
         </div>
       </div>`;
