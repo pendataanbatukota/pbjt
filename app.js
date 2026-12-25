@@ -571,7 +571,19 @@ function esc(str) {
     .replace(/>/g, "&gt;");
 }
 
-function renderPrint(type) {
+function renderPrintSign(petugas, ttdBase64, withSignature) {
+  if (!withSignature) return "";
+  return `
+      <div class="p-sign-wrap">
+        <div class="p-sign-box">
+          <div>Petugas</div>
+          <div class="p-sign-img">${ttdBase64 ? `<img src="${ttdBase64}" />` : ""}</div>
+          <div>( ${esc(petugas || ".........................")} )</div>
+        </div>
+      </div>`;
+}
+
+function renderPrint(type, withSignature = true) {
   const area = document.getElementById("print-area");
 
   if (type === "perhotelan") {
@@ -613,13 +625,7 @@ function renderPrint(type) {
       <p>Jumlah total kamar yang ada di hotel = <strong>${d.total_kamar}</strong> kamar</p>
       <p>Okupansi = <strong>${d.okupansi}%</strong></p>
       <p>Catatan : ${esc(d.catatan || "-")}</p>
-      <div class="p-sign-wrap">
-        <div class="p-sign-box">
-          <div>Petugas</div>
-          <div class="p-sign-img">${d.ttd_base64 ? `<img src="${d.ttd_base64}" />` : ""}</div>
-          <div>( ${esc(d.petugas || ".........................")} )</div>
-        </div>
-      </div>`;
+      ${renderPrintSign(d.petugas, d.ttd_base64, withSignature)}`;
   } else if (type === "mamin") {
     const d = collectMamin();
     const renderPrintPhotos = (list) => {
@@ -659,13 +665,7 @@ function renderPrint(type) {
           </tr>
         </tbody>
       </table>
-      <div class="p-sign-wrap">
-        <div class="p-sign-box">
-          <div>Petugas</div>
-          <div class="p-sign-img">${d.ttd_base64 ? `<img src="${d.ttd_base64}" />` : ""}</div>
-          <div>( ${esc(d.petugas || ".........................")} )</div>
-        </div>
-      </div>`;
+      ${renderPrintSign(d.petugas, d.ttd_base64, withSignature)}`;
   } else if (type === "hiburan") {
     const d = collectHiburan();
     const rowsHtml = d.rows
@@ -697,20 +697,42 @@ function renderPrint(type) {
         <tbody>${rowsHtml}</tbody>
       </table>
       <p>Perkiraan potensi omzet = <strong>${fmtRupiah(d.potensi_omzet)}</strong></p>
-      <div class="p-sign-wrap">
-        <div class="p-sign-box">
-          <div>Petugas</div>
-          <div class="p-sign-img">${d.ttd_base64 ? `<img src="${d.ttd_base64}" />` : ""}</div>
-          <div>( ${esc(d.petugas || ".........................")} )</div>
-        </div>
-      </div>`;
+      ${renderPrintSign(d.petugas, d.ttd_base64, withSignature)}`;
   }
 
   window.print();
 }
 
+const printModal = document.getElementById("print-modal");
+let pendingPrintType = null;
+
+function closePrintModal() {
+  printModal.classList.add("hidden");
+  pendingPrintType = null;
+}
+
 document.querySelectorAll("[data-print]").forEach((btn) => {
-  btn.addEventListener("click", () => renderPrint(btn.dataset.print));
+  btn.addEventListener("click", () => {
+    pendingPrintType = btn.dataset.print;
+    printModal.classList.remove("hidden");
+  });
+});
+
+document.getElementById("btn-print-with-sig").addEventListener("click", () => {
+  const type = pendingPrintType;
+  closePrintModal();
+  if (type) renderPrint(type, true);
+});
+
+document.getElementById("btn-print-no-sig").addEventListener("click", () => {
+  const type = pendingPrintType;
+  closePrintModal();
+  if (type) renderPrint(type, false);
+});
+
+document.getElementById("btn-print-cancel").addEventListener("click", closePrintModal);
+printModal.addEventListener("click", (e) => {
+  if (e.target === printModal) closePrintModal();
 });
 
 // ==================== RESET FORM ====================
